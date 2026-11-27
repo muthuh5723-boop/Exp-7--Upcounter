@@ -21,19 +21,77 @@ else count <= count;                // holds present value
 ## Design / RTL Program
 
 
+module up_counter (
+    input  wire       clk,    // clock
+    input  wire       rst,    // asynchronous active-high reset
+    input  wire       en,     // count enable
+    output reg  [3:0] count   // 4-bit count output
+);
+    always @(posedge clk or posedge rst) begin
+        if (rst)
+            count <= 4'b0000;
+        else if (en)
+            count <= count + 1'b1;   // increment, wraps 1111 -> 0000
+        else
+            count <= count;          // hold
+    end
+endmodule
 
 ## Testbench Program
-
-
-
+module tb7;
+    reg  clk, rst, en;
+    wire [3:0] count;
+ 
+    // Instantiate the up-counter
+    up_counter uut (
+        .clk(clk),
+        .rst(rst),
+        .en(en),
+        .count(count)
+    );
+ 
+    // ---- Clock generation: 10 time-unit period ----
+    initial clk = 0;
+    always #5 clk = ~clk;
+ 
+    initial begin
+        // ---- VCD dump setup ----
+        $dumpfile("up_counter.vcd");   // name of the VCD file to be generated
+        $dumpvars(0, tb7);               // dump all signals in this testbench hierarchy
+ 
+        $monitor("Time=%0t rst=%b clk=%b en=%b | count=%b (%0d)",
+                  $time, rst, clk, en, count, count);
+ 
+        // ---- Apply asynchronous reset ----
+        rst = 1; en = 0;
+        #7  rst = 0;
+ 
+        // ---- Disable counting: count should hold at 0 ----
+        @(negedge clk);
+        @(negedge clk);
+ 
+        // ---- Enable counting and let it run past overflow ----
+        en = 1;
+        repeat (18) @(negedge clk);   // 18 clocks: 4-bit count wraps around once
+ 
+        // ---- Disable again and confirm the count holds ----
+        en = 0;
+        @(negedge clk);
+        @(negedge clk);
+ 
+        // ---- Apply reset again mid-simulation ----
+        rst = 1;
+        @(negedge clk);
+        rst = 0; en = 1;
+        repeat (3) @(negedge clk);
+ 
+        #20 $finish;
+    end
+endmodule
 
 ## Operation / Truth Table
 
 State transition (en = 1, rst = 0 unless noted)
-
-<img width="406" height="205" alt="image" src="https://github.com/user-attachments/assets/f67141a6-9926-4baa-b4fc-af002e8f4824" />
-
-## Simulation Procedure
 
 STEP 1 – Open Terminal
 Open a terminal in the experiment folder. 
@@ -89,6 +147,7 @@ The design was compiled and simulated using Synopsys VCS, and the functionality 
 
 ## Output
 
+<img width="1920" height="1080" alt="Screenshot 2026-11-27 100121" src="https://github.com/user-attachments/assets/9f486b19-f992-4353-b710-492260dc1a68" />
 
 
 ## Viva-Voce Questions
